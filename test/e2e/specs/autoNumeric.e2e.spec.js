@@ -545,6 +545,34 @@ describe('Initialized elements with the readOnly option', () => {
     });
 });
 
+describe('Half-even rounding on focus and blur', () => {
+    [
+        { value: '2.245001', blurred: '2.25', raw: '2.245001' },
+        { value: '2.245000', blurred: '2.24', raw: '2.245' },
+    ].forEach(({ value, blurred, raw }) => {
+        it(`should round ${value} without treating a nonzero tail as an exact half`, async () => {
+            await browser.url(testUrl);
+            await browser.execute((domId, value) => {
+                const aNInput = new AutoNumeric(document.querySelector(domId), {
+                    roundingMethod           : 'B',
+                    decimalPlacesRawValue    : 6,
+                    decimalPlacesShownOnFocus: 3,
+                    decimalPlacesShownOnBlur : 2,
+                });
+                aNInput.set(value);
+            }, selectors.inputClassic, value);
+
+            const input = await $(selectors.inputClassic);
+            expect(await input.getValue()).toEqual(blurred);
+            await input.click();
+            expect(await input.getValue()).toEqual('2.245');
+            await browser.keys(Key.Tab);
+            expect(await input.getValue()).toEqual(blurred);
+            expect(await getNumericString(selectors.inputClassic)).toEqual(raw);
+        });
+    });
+});
+
 describe('Issue #327 (using inputs from issue #183)', () => {
     it('should test for default values', async () => {
         await browser.url(testUrl);

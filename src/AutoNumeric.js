@@ -186,7 +186,6 @@ export default class AutoNumeric {
         this.hasEventListeners = false;
         if (this.isInputElement || this.isContentEditable) {
             if (!this.settings.noEventListeners) {
-                //XXX Here we make sure the global list is created after creating the event listeners, to only create the event listeners on `document` once
                 this._createEventListeners();
             }
 
@@ -1202,8 +1201,6 @@ export default class AutoNumeric {
         this._onPasteFunc = e => { this._onPaste(e); };
         this._onWheelFunc = e => { this._onWheel(e); };
         this._onDropFunc = e => { this._onDrop(e); };
-        this._onKeydownGlobalFunc = e => { this._onKeydownGlobal(e); };
-        this._onKeyupGlobalFunc = e => { this._onKeyupGlobal(e); };
         this._onCompositionstartFunc = e => { this._onCompositionstart(e); };
         this._onCompositionendFunc = e => { this._onCompositionend(e); };
 
@@ -1227,11 +1224,9 @@ export default class AutoNumeric {
         // Keep track if the event listeners have been initialized on this object
         this.hasEventListeners = true;
 
-        // Create one global event listener for the keyup event on the document object, which will be shared by all the autoNumeric elements
-        if (!AutoNumeric._doesGlobalListExists()) {
-            document.addEventListener('keydown', this._onKeydownGlobalFunc, false);
-            document.addEventListener('keyup', this._onKeyupGlobalFunc, false);
-        }
+        // Shared callbacks are registered only once by addEventListener and do not retain an instance.
+        document.addEventListener('keydown', AutoNumeric._onKeydownGlobal, false);
+        document.addEventListener('keyup', AutoNumeric._onKeyupGlobal, false);
     }
 
     /**
@@ -1257,9 +1252,6 @@ export default class AutoNumeric {
 
         // Keep track if the event listeners have been initialized on this object
         this.hasEventListeners = false;
-
-        document.removeEventListener('keydown', this._onKeydownGlobalFunc, false);
-        document.removeEventListener('keyup', this._onKeyupGlobalFunc, false);
     }
 
     /**
@@ -1288,8 +1280,8 @@ export default class AutoNumeric {
     _setupFormListener() {
         if (!AutoNumericHelper.isNull(this.parentForm)) {
             // Set up the handler function
-            this._onFormSubmitFunc = () => { this._onFormSubmit(); };
-            this._onFormResetFunc = () => { this._onFormReset(); };
+            this._onFormSubmitFunc = AutoNumeric._onFormSubmit;
+            this._onFormResetFunc = AutoNumeric._onFormReset;
 
             // Check if the parent form already has the AutoNumeric mark
             if (this._hasParentFormCounter()) {
@@ -3103,7 +3095,7 @@ export default class AutoNumeric {
                 // If the current parent form exists and is different from the previous parent form
 
                 // Search for all the AutoNumeric elements in the old parent form
-                const oldANChildren = this._getFormAutoNumericChildren(this.parentForm);
+                const oldANChildren = AutoNumeric._getFormAutoNumericChildren(this.parentForm);
                 // Update the anCount with the correct number of AutoNumeric elements
                 this.parentForm.dataset.anCount = oldANChildren.length;
 
@@ -3124,7 +3116,7 @@ export default class AutoNumeric {
     }
 
     /**
-     * Returns an array of the AutoNumeric-managed elements for the given form element is passed, otherwise for the current `this.parentForm` element.
+     * Returns an array of the AutoNumeric-managed elements for the given form element.
      * This search for <input> elements, as well as contenteditable non-input tag ones. This also search for elements outside the `form` elements.
      *
      * @param {HTMLFormElement|null} formElement
@@ -3132,13 +3124,13 @@ export default class AutoNumeric {
      * @returns {Array.<HTMLInputElement>}
      * @private
      */
-    _getFormAutoNumericChildren(formElement) {
+    static _getFormAutoNumericChildren(formElement) {
         // Search for all the child AutoNumeric elements in that parent form
         const inputElementsList = [...formElement.elements]; //XXX `.elements` here only returns the form's inputs, not the other child elements that could be contenteditable
-        const nonInputContentEditableElementsList = this._getContenteditableElements(formElement); // Get the contenteditable elements inside and outside the form element
+        const nonInputContentEditableElementsList = AutoNumeric._getContenteditableElements(formElement); // Get the contenteditable elements inside and outside the form element
         const elementsList = AutoNumericHelper.arrayUnique(inputElementsList, nonInputContentEditableElementsList);
 
-        return elementsList.filter(element => this.constructor.isManagedByAutoNumeric(element));
+        return elementsList.filter(element => AutoNumeric.isManagedByAutoNumeric(element));
     }
 
     /**
@@ -3152,7 +3144,7 @@ export default class AutoNumeric {
      * @returns {Array.<HTMLInputElement>}
      * @private
      */
-    _getContenteditableElements(formElement) {
+    static _getContenteditableElements(formElement) {
         if (AutoNumericHelper.isUndefinedOrNullOrEmpty(formElement) || !formElement.hasAttribute('id')) {
             return [];
         }
@@ -7772,12 +7764,13 @@ To solve that, you'd need to either set \`decimalPlacesRawValue\` to \`null\`, o
      * Handler for 'submit' events happening on the parent <form> element.
      * If `unformatOnSubmit` is set to `true`, the element value is first unformatted before the form is submitted.
      *
+     * @param {Event} e
      * @returns {boolean}
      */
-    _onFormSubmit() {
+    static _onFormSubmit(e) {
         // Search for all the AutoNumeric children of the form element and call the `_unformatOnSubmit()` function
-        const inputElements = this._getFormAutoNumericChildren(this.parentForm);
-        const aNElements = inputElements.map(aNElement => this.constructor.getAutoNumericElement(aNElement));
+        const inputElements = AutoNumeric._getFormAutoNumericChildren(e.currentTarget);
+        const aNElements = inputElements.map(aNElement => AutoNumeric.getAutoNumericElement(aNElement));
         aNElements.forEach(aNElement => aNElement._unformatOnSubmit());
 
         return true;
@@ -7787,14 +7780,15 @@ To solve that, you'd need to either set \`decimalPlacesRawValue\` to \`null\`, o
      * Handler for 'reset' events caught on the parent <form> element.
      * When such event is detected, then every child AutoNumeric elements must format their default value that the browser is forcing upon them.
      *
+     * @param {Event} e
      * @private
      */
-    _onFormReset() {
-        const inputElements = this._getFormAutoNumericChildren(this.parentForm);
-        const aNElements = inputElements.map(aNElement => this.constructor.getAutoNumericElement(aNElement));
+    static _onFormReset(e) {
+        const inputElements = AutoNumeric._getFormAutoNumericChildren(e.currentTarget);
+        const aNElements = inputElements.map(aNElement => AutoNumeric.getAutoNumericElement(aNElement));
         // Tell all the AutoNumeric children to format their default value
         aNElements.forEach(aNElement => {
-            const val = this._getDefaultValue(aNElement.node());
+            const val = aNElement._getDefaultValue(aNElement.node());
             // aNElement.set(val); //XXX If I use that line, the format is first correctly done, but the form reset is still not finished and will overwrite the formatting. This is why we need to use the following setTimeout line.
             setTimeout(() => aNElement.set(val), 0); //XXX This is an ugly hack, but it seems to be the accepted answer to this problem (https://stackoverflow.com/a/8152960/2834898). This is sad. Do note that I use '0ms' here since using `setTimeout` will push that code on the event stack, and as soon as the reset will be finished, this will be run (see https://stackoverflow.com/a/23987283/2834898).
         });
@@ -7817,14 +7811,14 @@ To solve that, you'd need to either set \`decimalPlacesRawValue\` to \`null\`, o
      * @param {KeyboardEvent} e
      * @private
      */
-    _onKeydownGlobal(e) {
+    static _onKeydownGlobal(e) {
         //TODO Find a way to keep the caret position between the alt keyup/keydown states
         if (AutoNumericHelper.character(e) === AutoNumericEnum.keyName.Alt) {
             const hoveredElement = AutoNumericHelper.getHoveredElement();
             if (AutoNumeric.isManagedByAutoNumeric(hoveredElement)) {
                 const anElement = AutoNumeric.getAutoNumericElement(hoveredElement);
-                if (!anElement.formulaMode && anElement.settings.unformatOnHover) {
-                    this.constructor._unformatAltHovered(anElement);
+                if (!anElement.settings.noEventListeners && !anElement.formulaMode && anElement.settings.unformatOnHover) {
+                    AutoNumeric._unformatAltHovered(anElement);
                 }
             }
         }
@@ -7836,16 +7830,16 @@ To solve that, you'd need to either set \`decimalPlacesRawValue\` to \`null\`, o
      * @param {KeyboardEvent} e
      * @private
      */
-    _onKeyupGlobal(e) {
+    static _onKeyupGlobal(e) {
         if (AutoNumericHelper.character(e) === AutoNumericEnum.keyName.Alt) {
             const hoveredElement = AutoNumericHelper.getHoveredElement();
             if (AutoNumeric.isManagedByAutoNumeric(hoveredElement)) {
                 const anElement = AutoNumeric.getAutoNumericElement(hoveredElement);
-                if (anElement.formulaMode || !anElement.settings.unformatOnHover) {
+                if (anElement.settings.noEventListeners || anElement.formulaMode || !anElement.settings.unformatOnHover) {
                     return;
                 }
 
-                this.constructor._reformatAltHovered(anElement);
+                AutoNumeric._reformatAltHovered(anElement);
             }
         }
     }

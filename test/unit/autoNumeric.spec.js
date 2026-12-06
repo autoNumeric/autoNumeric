@@ -1904,6 +1904,18 @@ describe('autoNumeric options and `options.*` methods', () => {
             expect(aNInput.getFormatted()).toEqual('-1,120.00');
         });
 
+        it('should round above-half remainders away from zero with every half-rounding method', () => {
+            ['S', 'A', 's', 'a', 'B'].forEach(roundingMethod => {
+                aNInput.update({ roundingMethod });
+                aNInput.set('2.245001');
+                expect(aNInput.getFormatted()).toEqual('2.25');
+                expect(aNInput.getNumericString()).toEqual('2.25');
+                aNInput.set('-2.245001');
+                expect(aNInput.getFormatted()).toEqual('-2.25');
+                expect(aNInput.getNumericString()).toEqual('-2.25');
+            });
+        });
+
         it('should round correctly with the method upRoundAwayFromZero', () => {
             aNInput.update({ roundingMethod: AutoNumeric.options.roundingMethod.upRoundAwayFromZero });
             // Positive values
@@ -7284,6 +7296,14 @@ describe('Static autoNumeric functions', () => {
             expect(AutoNumeric.unformat('(0,00 €)', options)).toEqual(0);
         });
 
+        it('should round above-half remainders when unformatting numeric strings', () => {
+            const options = { roundingMethod: 'B' };
+            expect(AutoNumeric.unformat('2.245001', options)).toEqual('2.25');
+            expect(AutoNumeric.unformat('-2.245001', options)).toEqual('-2.25');
+            expect(AutoNumeric.unformat('2.245000', options)).toEqual('2.24');
+            expect(AutoNumeric.unformat('2.245001', { roundingMethod: 'B', outputFormat: 'number' })).toEqual(2.25);
+        });
+
         it('should unformat correctly when there are no decimal places', () => {
             const options1 = {
                 maximumValue : '9999',
@@ -7439,6 +7459,35 @@ describe('Static autoNumeric functions', () => {
             expect(AutoNumeric.format(-123.45)).toEqual('-123.45');
             expect(AutoNumeric.format(null)).toEqual(null);
             expect(AutoNumeric.format(undefined)).toEqual(null);
+        });
+
+        it('should distinguish above-half remainders from ties when formatting', () => {
+            expect(AutoNumeric.format(2.2458, { roundingMethod: 'B' })).toEqual('2.25');
+            expect(AutoNumeric.format(1.9851, { roundingMethod: 'B' })).toEqual('1.99');
+            expect(AutoNumeric.format(2.5001, { roundingMethod: 'B', decimalPlaces: 0 })).toEqual('3');
+            expect(AutoNumeric.format(1.51, { roundingMethod: 's', decimalPlaces: 0 })).toEqual('2');
+            expect(AutoNumeric.format(4.51, { roundingMethod: 'a', decimalPlaces: 0 })).toEqual('5');
+            expect(AutoNumeric.format(-4.51, { roundingMethod: 'A', decimalPlaces: 0 })).toEqual('-5');
+            expect(AutoNumeric.format('2.24500000000000000001', { roundingMethod: 'B' })).toEqual('2.25');
+            expect(AutoNumeric.format('9.995001', { roundingMethod: 's' })).toEqual('10.00');
+            expect(AutoNumeric.format('-9.995001', { roundingMethod: 'A' })).toEqual('-10.00');
+        });
+
+        it('should preserve exact-half and below-half rounding when trailing digits are present', () => {
+            expect(AutoNumeric.format('2.245000', { roundingMethod: 'B' })).toEqual('2.24');
+            expect(AutoNumeric.format('-2.245000', { roundingMethod: 'B' })).toEqual('-2.24');
+            expect(AutoNumeric.format('2.255000', { roundingMethod: 'B' })).toEqual('2.26');
+            expect(AutoNumeric.format('-2.255000', { roundingMethod: 'B' })).toEqual('-2.26');
+            expect(AutoNumeric.format('4.5000', { roundingMethod: 's', decimalPlaces: 0 })).toEqual('4');
+            expect(AutoNumeric.format('-4.5000', { roundingMethod: 's', decimalPlaces: 0 })).toEqual('-4');
+            expect(AutoNumeric.format('4.5000', { roundingMethod: 'a', decimalPlaces: 0 })).toEqual('4');
+            expect(AutoNumeric.format('-4.5000', { roundingMethod: 'a', decimalPlaces: 0 })).toEqual('-5');
+            expect(AutoNumeric.format('4.5000', { roundingMethod: 'A', decimalPlaces: 0 })).toEqual('5');
+            expect(AutoNumeric.format('-4.5000', { roundingMethod: 'A', decimalPlaces: 0 })).toEqual('-4');
+            ['S', 'A', 's', 'a', 'B'].forEach(roundingMethod => {
+                expect(AutoNumeric.format('2.244999', { roundingMethod })).toEqual('2.24');
+                expect(AutoNumeric.format('-2.244999', { roundingMethod })).toEqual('-2.24');
+            });
         });
 
         it('should format a tiny percentage instead of reading the exponent sign', () => {

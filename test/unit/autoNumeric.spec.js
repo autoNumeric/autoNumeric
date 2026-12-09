@@ -9208,3 +9208,56 @@ describe(`AutoNumericHelper functions()`, () => {
         expect(AutoNumericHelper.addAndRoundToNearestAuto(0.0000, 4)).toBeCloseTo(0.0001, eps); // Offset: 0.0001
     });
 });
+
+describe('Native form reset', () => {
+    let form;
+    let inputs;
+    let fields;
+    const afterFormatting = () => new Promise(resolve => setTimeout(resolve, 20));
+
+    beforeEach(() => {
+        form = document.createElement('form');
+        form.innerHTML = '<input value="123"><input value="4">';
+        document.body.appendChild(form);
+        inputs = Array.from(form.querySelectorAll('input'));
+        fields = inputs.map(input => new AutoNumeric(input, { decimalPlaces: 2 }));
+        fields[0].set(1);
+        fields[1].set(2);
+    });
+
+    afterEach(() => {
+        fields.forEach(field => field.remove());
+        document.body.removeChild(form);
+    });
+
+    it('keeps a value set immediately after reset without skipping the other inputs', async () => {
+        form.reset();
+        fields[0].set(42);
+        await afterFormatting();
+
+        expect(inputs[0].value).toBe('42.00');
+        expect(fields[0].getNumericString()).toBe('42');
+        expect(inputs[1].value).toBe('4.00');
+        expect(fields[1].getNumericString()).toBe('4');
+    });
+
+    it('does not format the defaults when reset is canceled', async () => {
+        form.addEventListener('reset', event => event.preventDefault());
+        form.reset();
+        await afterFormatting();
+
+        expect(inputs[0].value).toBe('1.00');
+        expect(fields[0].getNumericString()).toBe('1');
+        expect(fields[1].getNumericString()).toBe('2');
+    });
+
+    it('does not discard a successful reset if a later one is canceled', async () => {
+        form.reset();
+        form.addEventListener('reset', event => event.preventDefault());
+        form.reset();
+        await afterFormatting();
+
+        expect(inputs[0].value).toBe('123.00');
+        expect(fields[0].getNumericString()).toBe('123');
+    });
+});

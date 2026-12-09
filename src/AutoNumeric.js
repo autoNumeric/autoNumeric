@@ -1289,7 +1289,7 @@ export default class AutoNumeric {
         if (!AutoNumericHelper.isNull(this.parentForm)) {
             // Set up the handler function
             this._onFormSubmitFunc = () => { this._onFormSubmit(); };
-            this._onFormResetFunc = () => { this._onFormReset(); };
+            this._onFormResetFunc = e => { this._onFormReset(e); };
 
             // Check if the parent form already has the AutoNumeric mark
             if (this._hasParentFormCounter()) {
@@ -2292,6 +2292,12 @@ export default class AutoNumeric {
      * @private
      */
     _setElementValue(newElementValue, sendFormattedEvent = true) {
+        if (this.pendingFormResets) {
+            // A synchronous write after form.reset() takes precedence over
+            // deferred formatting, including when the formatted value is unchanged.
+            this.pendingFormResets = this.pendingFormResets.filter(({ event }) => event.eventPhase !== 0);
+        }
+
         //TODO Use an internal attribute to track the current value of the element `formattedValue` (like its counterpart `rawValue`). This would allow us to avoid calling `getElementValue` many times
         const oldElementValue = AutoNumericHelper.getElementValue(this.domElement);
 
@@ -7785,18 +7791,31 @@ To solve that, you'd need to either set \`decimalPlacesRawValue\` to \`null\`, o
 
     /**
      * Handler for 'reset' events caught on the parent <form> element.
-     * When such event is detected, then every child AutoNumeric elements must format their default value that the browser is forcing upon them.
      *
+     * @param {Event} event
      * @private
      */
-    _onFormReset() {
+    _onFormReset(event) {
         const inputElements = this._getFormAutoNumericChildren(this.parentForm);
         const aNElements = inputElements.map(aNElement => this.constructor.getAutoNumericElement(aNElement));
-        // Tell all the AutoNumeric children to format their default value
         aNElements.forEach(aNElement => {
             const val = this._getDefaultValue(aNElement.node());
-            // aNElement.set(val); //XXX If I use that line, the format is first correctly done, but the form reset is still not finished and will overwrite the formatting. This is why we need to use the following setTimeout line.
-            setTimeout(() => aNElement.set(val), 0); //XXX This is an ugly hack, but it seems to be the accepted answer to this problem (https://stackoverflow.com/a/8152960/2834898). This is sad. Do note that I use '0ms' here since using `setTimeout` will push that code on the event stack, and as soon as the reset will be finished, this will be run (see https://stackoverflow.com/a/23987283/2834898).
+            if (!aNElement.pendingFormResets) {
+                aNElement.pendingFormResets = [];
+                // Native reset runs after dispatch. Format only the last reset
+                // that was not canceled, after the browser applies the defaults.
+                setTimeout(() => {
+                    const resets = aNElement.pendingFormResets;
+                    aNElement.pendingFormResets = null;
+                    for (let i = resets.length - 1; i >= 0; i--) {
+                        if (!resets[i].event.defaultPrevented) {
+                            aNElement.set(resets[i].value);
+                            break;
+                        }
+                    }
+                }, 0);
+            }
+            aNElement.pendingFormResets.push({ event, value: val });
         });
     }
 

@@ -8999,7 +8999,9 @@ To solve that, you'd need to either set \`decimalPlacesRawValue\` to \`null\`, o
         }
 
         // If a "Select all" keyboard shortcut is detected (ctrl + a)
-        if ((e.ctrlKey || e.metaKey) && this.eventKey === AutoNumericEnum.keyName.a) {
+        if ((e.ctrlKey || e.metaKey) &&
+            (this.eventKey === AutoNumericEnum.keyName.a ||
+             (this.eventKey === AutoNumericEnum.keyName.A && e.ctrlKey !== e.metaKey && !e.shiftKey && !e.altKey))) {
             if (this.settings.selectNumberOnly) {
                 // `preventDefault()` is used here to prevent the browser to first select all the input text (including the currency sign), otherwise we would see that whole selection first in a flash, then the selection with only the number part without the currency sign.
                 e.preventDefault();

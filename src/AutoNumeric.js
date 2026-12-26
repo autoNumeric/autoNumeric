@@ -7277,6 +7277,14 @@ To solve that, you'd need to either set \`decimalPlacesRawValue\` to \`null\`, o
         let rightPart = result.slice(caretPositionOnInitialTextAfterPasting, result.length);
         let leftPartContainedADot = false;
         if (pastedText === '.') {
+            // Only move the existing decimal when the same keystroke would be allowed.
+            if (!this.settings.alwaysAllowDecimalCharacter &&
+                (AutoNumericHelper.contains(leftPart, '.') || rightPart.indexOf('.') > 0)) {
+                this.formatted = true;
+
+                return;
+            }
+
             if (AutoNumericHelper.contains(leftPart, '.')) {
                 // If I remove a dot here, then I need to update the caret position (decrement it by 1) when positioning it
                 // To do so, we keep that info in order to modify the caret position later

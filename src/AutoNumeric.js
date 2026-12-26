@@ -3852,9 +3852,9 @@ export default class AutoNumeric {
 
         if ((options.allowDecimalPadding === AutoNumeric.options.allowDecimalPadding.never ||
             options.allowDecimalPadding === 'false') &&
-            (options.decimalPlaces !== AutoNumeric.options.decimalPlaces.none ||
-            options.decimalPlacesShownOnBlur !== AutoNumeric.options.decimalPlacesShownOnBlur.none ||
-            options.decimalPlacesShownOnFocus !== AutoNumeric.options.decimalPlacesShownOnFocus.none)) {
+            (Number(options.decimalPlaces) !== AutoNumeric.options.decimalPlaces.none ||
+            Number(options.decimalPlacesShownOnBlur) !== AutoNumeric.options.decimalPlacesShownOnBlur.none ||
+            Number(options.decimalPlacesShownOnFocus) !== AutoNumeric.options.decimalPlacesShownOnFocus.none)) {
             AutoNumericHelper.warning(`Setting 'allowDecimalPadding' to [${options.allowDecimalPadding}] will override the current 'decimalPlaces*' settings [${options.decimalPlaces}, ${options.decimalPlacesShownOnBlur} and ${options.decimalPlacesShownOnFocus}].`, options.showWarnings);
         }
 

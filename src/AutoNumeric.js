@@ -7059,6 +7059,7 @@ To solve that, you'd need to either set \`decimalPlacesRawValue\` to \`null\`, o
 
                 // Testing for `allowDecimalPadding.never` or `allowDecimalPadding.floats` is needed to make sure we do not keep a trailing decimalCharacter (like '500.') in the element, since the raw value would still be a correctly formatted integer ('500')
                 if (groupedValue !== rawValueToFormat ||
+                    (this.settings.emptyInputBehavior === AutoNumeric.options.emptyInputBehavior.zero && AutoNumericHelper.getElementValue(this.domElement) === '') ||
                     rawValueToFormat === '' || // This make sure we get rid on any currency symbol or suffix that might have been added on focus
                     this.settings.allowDecimalPadding === AutoNumeric.options.allowDecimalPadding.never ||
                     this.settings.allowDecimalPadding === AutoNumeric.options.allowDecimalPadding.floats) {
